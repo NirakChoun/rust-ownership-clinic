@@ -38,3 +38,13 @@ fn assert_compile_error(case: &str, expected_code: &str) {
 fn case_01_rejects_use_after_move() {
     assert_compile_error("case_01_use_after_move.rs", "E0382");
 }
+
+#[test]
+fn case_02_rejects_conflicting_mutable_borrows() {
+    assert_compile_error("case_02_conflicting_mutable_borrows.rs", "E0499");
+}
+
+#[test]
+fn case_03_rejects_mutation_while_borrowed() {
+    assert_compile_error("case_03_mutation_while_borrowed.rs", "E0502");
+}

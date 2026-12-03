@@ -10,8 +10,8 @@ compiler diagnostic, a C comparison, and tests for the corrected behavior.
 | Case | Scenario | Status |
 | --- | --- | --- |
 | 01 | Use after move | Implemented |
-| 02 | Conflicting mutable borrows | Planned |
-| 03 | Mutation while borrowed | Planned |
+| 02 | Conflicting mutable borrows | Implemented |
+| 03 | Mutation while borrowed | Implemented |
 | 04 | Returning a reference to a local | Planned |
 | 05 | `String` versus `&str` mismatch | Planned |
 | 06 | Moving an element out of a `Vec` | Planned |

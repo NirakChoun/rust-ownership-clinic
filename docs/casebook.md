@@ -84,7 +84,161 @@ These commands verify different properties: compile-fail doctests check
 rejection, while the diagnostic test checks the expected error code. Behavioral
 tests check the corrected result, not physical allocation or execution cost.
 
-**Observed toolchain and diagnostic:** pending execution and recording.
+**Observed verification:** Rust 1.98.1 (48a229cea 2026-09-01); the
+E0382 diagnostic test, unit test, both behavioral integration tests, and both
+doctests passed on macOS. Formatting, Clippy, and development and release
+builds also passed. The full diagnostic text was not captured.
 
 **References:** [Rust Book: What Is Ownership?](https://doc.rust-lang.org/book/ch04-01-what-is-ownership.html),
 [rustc E0382](https://doc.rust-lang.org/error_codes/E0382.html).
+
+## Case 02 — Conflicting mutable borrows
+
+**Intended operation:** append two suffixes to the same string in order,
+without transferring ownership or copying the original contents.
+
+**Invalid example:** [case_02_conflicting_mutable_borrows.rs](../tests/ui/case_02_conflicting_mutable_borrows.rs).
+
+```rust
+fn main() {
+    let mut value = String::from("Rust");
+    let first = &mut value;
+    let second = &mut value;
+    first.push_str(" ownership");
+    second.push_str(" clinic");
+}
+```
+
+**Expected diagnostic:** E0499 (conflicting mutable borrows). The first
+borrow must remain valid for its later use, so the second borrow conflicts.
+
+### Borrowing trace
+
+```text
+Owner: value (retains ownership throughout)
+first:  [borrow begins -------- first.push_str]
+second:          [attempt X ---------------- second.push_str]
+                 ^ conflicting access
+
+Corrected:
+first:  [borrow begins -- first.push_str]
+second:                                   [borrow -- second.push_str]
+```
+
+**Rule:** overlapping mutable access to the same data through independent
+borrows is prohibited. Sequential reborrows are valid. Borrow checking uses
+reference usage, not merely the enclosing lexical scope.
+
+### Minimal correction
+
+Move the declaration of `second` immediately after `first.push_str`.
+The first reference is no longer used when the second borrow begins.
+The final contents are `Rust ownership clinic`.
+
+The corrected library API [`append_two`](../src/cases/borrows.rs) uses two
+successive method calls, each with a temporary mutable reborrow. The caller
+retains ownership and can use the string again after the call. Neither suffix
+is consumed or cloned. Appending may grow the allocation.
+
+### C comparison
+
+Two writable pointers to a buffer can coexist in ordinary C. That alone is
+not a bug, but writing or reallocating through one can invalidate assumptions
+or pointers used by the other. Rust prevents the overlapping exclusive access
+in this example. No concurrency is involved.
+
+### Verification
+
+- Unit test: empty suffixes leave the value unchanged.
+- Integration test: both suffixes are appended in order; all caller-owned
+  strings remain usable.
+- Rustdoc: invalid and corrected examples.
+- Diagnostic test: the invalid standalone program fails with E0499.
+
+```sh
+cargo test --test diagnostics case_02_rejects_conflicting_mutable_borrows
+rustc --edition=2024 --emit=metadata --out-dir target tests/ui/case_02_conflicting_mutable_borrows.rs
+```
+
+The last command is intentionally expected to fail.
+
+**Observed toolchain and diagnostic:** pending execution and recording.
+
+**References:** [Rust Book: References and Borrowing](https://doc.rust-lang.org/book/ch04-02-references-and-borrowing.html),
+[rustc E0499](https://doc.rust-lang.org/error_codes/E0499.html).
+
+## Case 03 — Mutation while borrowed
+
+**Intended operation:** obtain the original string's byte length, then append
+a suffix while retaining the original length as an owned number.
+
+**Invalid example:** [case_03_mutation_while_borrowed.rs](../tests/ui/case_03_mutation_while_borrowed.rs).
+
+```rust
+fn main() {
+    let mut value = String::from("Rust");
+    let view = value.as_str();
+    value.push_str(" clinic");
+    println!("{}", view.len());
+}
+```
+
+**Expected diagnostic:** E0502 (mutable borrow conflicts with a shared
+borrow). `push_str` needs mutable access while `view` is still needed later.
+
+### Borrowing trace
+
+```text
+view:     [shared borrow ---------------- view.len()]
+mutation:                [push_str X]
+                          ^ conflicting access
+
+Corrected:
+view:     [shared borrow -- view.len()]
+before:                    4 (owned number)
+mutation:                              [push_str]
+```
+
+**Rule:** a shared reference to ordinary string data cannot overlap mutable
+access to that data. `push_str` may grow or reallocate storage, but the rule
+also applies when the existing allocation has enough capacity.
+
+### Minimal correction
+
+Compute `let before = view.len();` before the call to `push_str`, then print
+`before` instead of using `view` afterward. The shared borrow ends at its last
+use. The printed length is `4`; the updated string is `Rust clinic`.
+
+The corrected API [`length_before_append`](../src/cases/borrows.rs) returns the
+original byte count as a `usize`, not a borrowed view. This avoids both a
+needless clone and an invalidated reference. If the caller needs the full
+original contents after mutation, an independent owned copy may be justified.
+If the caller instead needs a view of the updated contents, obtain a new view
+after mutation. Byte length is not a Unicode character count.
+
+### C comparison
+
+A pointer into a dynamically allocated C string can become dangling after a
+successful `realloc` invalidates the old allocation. Even without reallocation,
+mutating a buffer can change what an aliased view observes. Rust rejects the
+conflicting access statically rather than relying on a particular capacity.
+
+### Verification
+
+- Unit test: a multibyte UTF-8 character contributes its byte length.
+- Integration tests: the original length and mutated contents are correct,
+  including when the original string is empty.
+- Rustdoc: invalid and corrected examples.
+- Diagnostic test: the invalid standalone program fails with E0502.
+
+```sh
+cargo test --test diagnostics case_03_rejects_mutation_while_borrowed
+rustc --edition=2024 --emit=metadata --out-dir target tests/ui/case_03_mutation_while_borrowed.rs
+```
+
+The last command is intentionally expected to fail.
+
+**Observed toolchain and diagnostic:** pending execution and recording.
+
+**References:** [Rust Book: References and Borrowing](https://doc.rust-lang.org/book/ch04-02-references-and-borrowing.html),
+[rustc E0502](https://doc.rust-lang.org/error_codes/E0502.html).

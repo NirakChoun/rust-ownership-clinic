@@ -1,7 +1,7 @@
 # Rust Ownership & Borrowing Clinic
 
 An educational Rust library that investigates eight common ownership,
-borrowing, lifetime, and type errors. Each case will pair a deliberately
+borrowing, lifetime, and type errors. Each case pairs a deliberately
 invalid example with a minimal safe correction, an explanation of the
 compiler diagnostic, a C comparison, and tests for the corrected behavior.
 
@@ -13,16 +13,16 @@ compiler diagnostic, a C comparison, and tests for the corrected behavior.
 | 02 | Conflicting mutable borrows | Implemented |
 | 03 | Mutation while borrowed | Implemented |
 | 04 | Returning a reference to a local | Implemented |
-| 05 | `String` versus `&str` mismatch | Planned |
-| 06 | Moving an element out of a `Vec` | Planned |
-| 07 | Borrowing across a vector `push` | Planned |
+| 05 | `String` versus `&str` mismatch | Implemented |
+| 06 | Moving an element out of a `Vec` | Implemented |
+| 07 | Borrowing across a vector `push` | Implemented |
 | 08 | Missing lifetime annotation | Implemented |
 
 ## Requirements
 
 - Stable Rust and Cargo with support for Rust Edition 2024 (Rust 1.85 or later).
 - The rustfmt and Clippy components.
-- No external crate dependencies are planned.
+- No external crate dependencies.
 
 ## Local verification
 
@@ -37,8 +37,7 @@ cargo build
 cargo build --release
 ```
 
-These commands are the intended quality gates. They verify the cases currently
-implemented, not the complete eight-case clinic. See the
+These commands are the quality gates for all eight implemented cases. See the
 [diagnostic casebook](docs/casebook.md) for case explanations and verification
 commands. Actual verification results must come from the toolchain.
 

@@ -320,10 +320,227 @@ rustc --edition=2024 --emit=metadata --out-dir target tests/ui/case_04_reference
 
 The last command is intentionally expected to fail.
 
-**Observed toolchain and diagnostic:** pending execution and recording.
+**Observed verification:** Rust 1.98.1 (48a229cea 2026-09-01) on macOS;
+E0515 diagnostic test and the associated unit, integration, and rustdoc tests
+passed. Formatting, Clippy, and development and release builds also passed
+at the lifetime milestone. The full diagnostic text was not captured.
 
 **References:** [Rust Book: References and Borrowing](https://doc.rust-lang.org/book/ch04-02-references-and-borrowing.html),
 [rustc E0515](https://doc.rust-lang.org/error_codes/E0515.html).
+
+## Case 05 — `String` versus `&str` mismatch
+
+**Intended operation:** measure a string's UTF-8 byte length without consuming
+its owner.
+
+**Invalid example:** [case_05_string_slice_mismatch.rs](../tests/ui/case_05_string_slice_mismatch.rs).
+
+```rust
+fn byte_length(value: &str) -> usize {
+    value.len()
+}
+
+fn main() {
+    let value = String::from("Rust");
+    println!("{}", byte_length(value));
+}
+```
+
+**Expected diagnostic:** E0308 (mismatched types). The function expects a
+borrowed string slice, but the argument is an owned `String`.
+
+### Ownership trace
+
+```text
+caller: value ---- owns ----> UTF-8 bytes
+invalid argument: String supplied where &str is required
+fixed argument:   &value --> borrowed view of UTF-8 bytes
+return:           usize (4); caller still owns the string
+```
+
+**Rule:** Rust does not implicitly borrow an owned argument for an ordinary
+function call. Given `&String` and an expected `&str`, deref coercion supplies
+an appropriate shared string slice. `String::as_str` also makes the view explicit.
+
+### Minimal correction
+
+Use `byte_length(&value)` in the final statement. It prints `4` and leaves
+`value` available. The library API [`byte_length`](../src/cases/strings.rs)
+accepts borrowed string slices from owned strings and string literals alike.
+There is no new allocation or copy of the contents. The result counts bytes,
+not Unicode scalar values or grapheme clusters.
+
+### C comparison
+
+A C API can accept a pointer and length to borrow text without taking ownership,
+but the caller must maintain its validity. Passing incompatible types is also
+subject to C's type rules; E0308 is a type error, not itself a memory-safety bug.
+Rust's `&str` additionally represents a valid UTF-8 slice with checked borrowing.
+
+### Verification
+
+- Unit test: empty text and multibyte UTF-8 byte length.
+- Integration test: the owner is still usable and mutable after the call.
+- Rustdoc: mismatched argument fails; borrowed argument succeeds.
+- Diagnostic test: E0308.
+
+```sh
+cargo test --test diagnostics case_05_rejects_string_slice_mismatch
+rustc --edition=2024 --emit=metadata --out-dir target tests/ui/case_05_string_slice_mismatch.rs
+```
+
+The last command is intentionally expected to fail.
+
+**Observed toolchain and diagnostic:** pending execution and recording.
+
+**References:** [Rust Book: The Slice Type](https://doc.rust-lang.org/book/ch04-03-slices.html),
+[rustc E0308](https://doc.rust-lang.org/error_codes/E0308.html).
+
+## Case 06 — Moving an element out of a vector
+
+**Intended operation:** read the first string without removing it from its vector.
+
+**Invalid example:** [case_06_move_out_of_vec.rs](../tests/ui/case_06_move_out_of_vec.rs).
+
+```rust
+fn main() {
+    let values = vec![String::from("Rust")];
+    let first = values[0];
+    println!("{first}");
+}
+```
+
+**Expected diagnostic:** E0507 (cannot move out of borrowed content). Indexing
+provides access to an element but cannot move a non-`Copy` string out of the
+vector and leave its slot uninitialized.
+
+### Ownership trace
+
+```text
+values (Vec) ---- owns ----> [String at index 0]
+                                  |
+                                  +---- owns ----> UTF-8 bytes
+invalid: move String out through indexing; slot left without a value
+fixed:   first ---- borrows ----> String at index 0
+```
+
+**Rule:** safe indexing does not transfer ownership of a non-`Copy` element.
+The vector must continue to contain initialized elements throughout its length.
+
+### Minimal correction
+
+Use `let first = &values[0];`. It prints `Rust`, and the vector still owns its
+first element. The library API [`first_text`](../src/cases/vectors.rs) accepts a
+slice and uses `first().map(String::as_str)` to return `Option<&str>`, safely
+handling empty input without indexing or allocating. If removal is intended,
+`remove(0)` on a nonempty vector transfers ownership and shifts later elements;
+`pop()` transfers the last element if present. Neither is needed for a read.
+
+### C comparison
+
+Copying a C struct containing a heap pointer does not establish who owns its
+allocation. Treating both copies as independent owners can cause double free.
+A read-only view preserves the original ownership arrangement; Rust checks its
+validity, rather than relying solely on a programmer's convention.
+
+### Verification
+
+- Unit test: an empty slice returns `None`.
+- Integration test: the view refers to the first element's bytes and the
+  vector retains both elements.
+- Rustdoc: move through indexing fails; borrowing succeeds.
+- Diagnostic test: E0507.
+
+```sh
+cargo test --test diagnostics case_06_rejects_move_out_of_vec
+rustc --edition=2024 --emit=metadata --out-dir target tests/ui/case_06_move_out_of_vec.rs
+```
+
+The last command is intentionally expected to fail.
+
+**Observed toolchain and diagnostic:** pending execution and recording.
+
+**References:** [Rust Book: Storing Lists of Values with Vectors](https://doc.rust-lang.org/book/ch08-01-vectors.html),
+[rustc E0507](https://doc.rust-lang.org/error_codes/E0507.html).
+
+## Case 07 — Borrowing across a vector push
+
+**Intended operation:** append a string, then read the first element.
+
+**Invalid example:** [case_07_borrow_across_push.rs](../tests/ui/case_07_borrow_across_push.rs).
+
+```rust
+fn main() {
+    let mut values = vec![String::from("Rust")];
+    let first = &values[0];
+    values.push(String::from("clinic"));
+    println!("{first}");
+}
+```
+
+**Expected diagnostic:** E0502 (mutable borrow while shared borrow is active).
+The shared element reference is used after `push`, which requires exclusive
+mutable access to the vector.
+
+### Borrowing trace
+
+```text
+invalid:
+shared borrow:  [first ------------------- print]
+mutable borrow:           [push]
+                          ^ conflict
+
+fixed:
+mutable borrow: [push]
+shared borrow:          [first ----------- print]
+```
+
+**Rule:** shared element access must not overlap conflicting mutable access to
+its container. Vector growth can reallocate the buffer holding its elements;
+a reference to a `String` element could then point into old storage. A push
+can be rejected even with spare capacity, because the mutable borrow conflicts
+with the still-active shared borrow. Capacity is not a borrow-checker exception.
+
+### Minimal correction
+
+Move `let first = &values[0];` below `values.push(...)`. The printed line is
+`Rust`, and the vector contains `Rust` followed by `clinic`. The library API
+[`push_and_first`](../src/cases/vectors.rs) takes a mutable vector reference
+and an owned string, pushes first, then returns a shared slice of the first
+string. Successful push guarantees that index zero exists, even for initially
+empty vectors. The returned view keeps the vector borrowed while it is used.
+The string is moved, not cloned; vector growth may allocate.
+
+If only a scalar property is needed, compute it before pushing and retain that
+owned scalar instead. If a later reference is needed, reborrow after mutation.
+
+### C comparison
+
+An expanding C dynamic array may call `realloc`. A pointer into its old buffer
+cannot be relied on after successful reallocation. Reading through an invalid
+pointer can cause undefined behavior. Rust rejects the conflicting borrow before
+execution, without needing to know whether the allocation will move.
+
+### Verification
+
+- Unit test: appending preserves the first element and order.
+- Integration tests: push at full capacity increases capacity, and push into
+  an empty vector returns its new first element. Capacity growth does not
+  prove that the allocator moved the buffer to a different address.
+- Rustdoc: overlapping accesses fail; push before borrowing succeeds.
+- Diagnostic test: E0502.
+
+```sh
+cargo test --test diagnostics case_07_rejects_borrow_across_push
+rustc --edition=2024 --emit=metadata --out-dir target tests/ui/case_07_borrow_across_push.rs
+```
+
+The last command is intentionally expected to fail.
+
+**Observed toolchain and diagnostic:** pending execution and recording.
+
+**References:** [Rust Book: Storing Lists of Values with Vectors](https://doc.rust-lang.org/book/ch08-01-vectors.html),
+[rustc E0502](https://doc.rust-lang.org/error_codes/E0502.html).
 
 ## Case 08 — Missing required lifetime annotation
 
@@ -397,7 +614,10 @@ rustc --edition=2024 --emit=metadata --out-dir target tests/ui/case_08_missing_l
 
 The last command is intentionally expected to fail.
 
-**Observed toolchain and diagnostic:** pending execution and recording.
+**Observed verification:** Rust 1.98.1 (48a229cea 2026-09-01) on macOS;
+E0106 diagnostic test and the associated unit, integration, and rustdoc tests
+passed. Formatting, Clippy, and development and release builds also passed
+at the lifetime milestone. The full diagnostic text was not captured.
 
 **References:** [Rust Book: Validating References with Lifetimes](https://doc.rust-lang.org/book/ch10-03-lifetime-syntax.html),
 [rustc E0106](https://doc.rust-lang.org/error_codes/E0106.html).

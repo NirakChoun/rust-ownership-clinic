@@ -55,6 +55,21 @@ fn case_04_rejects_reference_to_local() {
 }
 
 #[test]
+fn case_05_rejects_string_slice_mismatch() {
+    assert_compile_error("case_05_string_slice_mismatch.rs", "E0308");
+}
+
+#[test]
+fn case_06_rejects_move_out_of_vec() {
+    assert_compile_error("case_06_move_out_of_vec.rs", "E0507");
+}
+
+#[test]
+fn case_07_rejects_borrow_across_push() {
+    assert_compile_error("case_07_borrow_across_push.rs", "E0502");
+}
+
+#[test]
 fn case_08_requires_lifetime_annotation() {
     assert_compile_error("case_08_missing_lifetime.rs", "E0106");
 }

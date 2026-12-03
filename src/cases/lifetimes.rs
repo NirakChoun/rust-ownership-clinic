@@ -1,9 +1,4 @@
-//! Corrected examples of lifetime validity and explicit lifetime relationships.
-
-/// Returns a newly constructed string by transferring ownership to the caller.
-///
-/// A reference cannot escape a function when its referent is a local owner.
-/// Even an explicit `'static` return type cannot extend the owner's lifetime.
+/// Returns a newly owned string.
 ///
 /// ```compile_fail,E0515
 /// fn local_message() -> &'static str {
@@ -22,10 +17,7 @@ pub fn owned_message() -> String {
     String::from("Rust clinic")
 }
 
-/// Returns the longer input by UTF-8 byte length, preferring `left` on ties.
-///
-/// The result borrows from one of the inputs. Both inputs must be valid for
-/// the lifetime `'a` used by the result; neither is consumed or copied.
+/// Borrows the longer input by byte length, preferring `left` on ties.
 ///
 /// ```compile_fail,E0106
 /// fn longer(left: &str, right: &str) -> &str {

@@ -5,16 +5,18 @@
 Keep each ownership failure independently understandable while allowing all
 corrected implementations to build together in a small library crate.
 
-## Planned layout
+## Repository layout
 
 ```text
 rust-ownership-clinic/
+  .gitignore
   Cargo.toml
   Cargo.lock
   README.md
   docs/
     architecture.md
     casebook.md
+    verification.md
   src/
     lib.rs
     cases/
@@ -34,9 +36,9 @@ rust-ownership-clinic/
       ci.yml
 ```
 
-The layout grows as each case is implemented. A separate vector module keeps
-container cases distinct from string ownership. Invalid snippets under `tests/ui/` are not standalone Cargo
-integration-test targets; a diagnostic test will compile them explicitly.
+A separate vector module keeps container cases distinct from string ownership.
+Invalid snippets under `tests/ui/` are not standalone Cargo integration-test
+targets; the diagnostic tests compile them explicitly.
 
 ## Case responsibilities
 
@@ -59,9 +61,10 @@ abstractions that obscure ownership relationships.
 - Standalone invalid snippets are compiled separately to confirm failure and
   the expected rustc error code. A failing doctest alone is insufficient to
   establish which rule was violated.
-- Record the actual toolchain version and diagnostics in the casebook.
-- CI will run formatting, Clippy, tests (including doctests), and debug and
-  release builds. No successful verification is claimed before execution.
+- The casebook and verification report record the observed toolchain and
+  confirmed diagnostic codes. Full diagnostic messages can vary.
+- CI runs formatting, Clippy, tests (including doctests), and development and
+  release builds on Ubuntu with stable Rust.
 
 ## Correctness invariants
 

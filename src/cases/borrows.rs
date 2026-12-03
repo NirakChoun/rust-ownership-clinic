@@ -1,11 +1,4 @@
-//! Cases 02 and 03: conflicting access to borrowed data.
-
-/// Appends two borrowed suffixes through sequential mutable accesses.
-///
-/// The caller retains ownership of `value`. Each call to `push_str` borrows
-/// it mutably only for that operation. Neither suffix is consumed.
-///
-/// # Invalid example
+/// Appends two borrowed suffixes sequentially.
 ///
 /// ```compile_fail,E0499
 /// let mut value = String::from("Rust");
@@ -14,8 +7,6 @@
 /// first.push_str(" ownership");
 /// second.push_str(" clinic");
 /// ```
-///
-/// # Corrected example
 ///
 /// ```
 /// use rust_ownership_clinic::cases::borrows::append_two;
@@ -29,12 +20,7 @@ pub fn append_two(value: &mut String, first: &str, second: &str) {
     value.push_str(second);
 }
 
-/// Returns the original byte length and then appends a borrowed suffix.
-///
-/// The shared view is last used before mutation begins. The returned length
-/// is an owned `usize`, not a reference into the string.
-///
-/// # Invalid example
+/// Returns the original byte length before appending the suffix.
 ///
 /// ```compile_fail,E0502
 /// let mut value = String::from("Rust");
@@ -42,8 +28,6 @@ pub fn append_two(value: &mut String, first: &str, second: &str) {
 /// value.push_str(" clinic");
 /// println!("{}", view.len());
 /// ```
-///
-/// # Corrected example
 ///
 /// ```
 /// use rust_ownership_clinic::cases::borrows::length_before_append;

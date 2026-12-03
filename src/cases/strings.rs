@@ -1,6 +1,4 @@
-//! Case 05: owned strings and borrowed string slices.
-
-/// Returns the UTF-8 byte length without consuming the caller's string.
+/// Returns the UTF-8 byte length of a borrowed string.
 ///
 /// ```compile_fail,E0308
 /// fn byte_length(value: &str) -> usize { value.len() }

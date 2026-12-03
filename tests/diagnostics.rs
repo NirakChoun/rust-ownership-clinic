@@ -1,6 +1,5 @@
 use std::{env, fs, path::Path, process::Command};
 
-// Compile invalid examples outside the normal Cargo target graph.
 fn assert_compile_error(case: &str, expected_code: &str) {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
     let source = root.join("tests/ui").join(case);

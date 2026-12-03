@@ -1,7 +1,4 @@
-//! Educational demonstrations of Rust ownership and borrowing.
-//!
-//! Each case pairs a corrected implementation with an isolated invalid
-//! example and tests that check behavior and compiler diagnostics.
+//! Eight safe Rust ownership and borrowing demonstrations.
 
 #![forbid(unsafe_code)]
 

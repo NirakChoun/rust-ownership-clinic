@@ -1,6 +1,4 @@
-//! Cases 06 and 07: ownership and borrowing within vectors.
-
-/// Borrows the first string as a slice, or returns `None` for an empty slice.
+/// Borrows the first string, or returns `None` if empty.
 ///
 /// ```compile_fail,E0507
 /// let values = vec![String::from("Rust")];
@@ -20,9 +18,6 @@ pub fn first_text(values: &[String]) -> Option<&str> {
 }
 
 /// Appends an owned string, then borrows the first element.
-///
-/// The caller retains the vector; `value` moves into it. The returned view
-/// borrows the vector after the push, which may have reallocated its storage.
 ///
 /// ```compile_fail,E0502
 /// let mut values = vec![String::from("Rust")];

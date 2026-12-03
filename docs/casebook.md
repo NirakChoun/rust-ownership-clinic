@@ -391,7 +391,11 @@ rustc --edition=2024 --emit=metadata --out-dir target tests/ui/case_05_string_sl
 
 The last command is intentionally expected to fail.
 
-**Observed toolchain and diagnostic:** pending execution and recording.
+**Observed verification:** Rust 1.98.1 (48a229cea 2026-09-01) on macOS;
+E0308 diagnostic test and associated unit, integration, and rustdoc tests
+passed. Formatting, Clippy, and development and release builds passed
+at the strings and vectors milestone. The full diagnostic text was not
+captured.
 
 **References:** [Rust Book: The Slice Type](https://doc.rust-lang.org/book/ch04-03-slices.html),
 [rustc E0308](https://doc.rust-lang.org/error_codes/E0308.html).
@@ -458,7 +462,11 @@ rustc --edition=2024 --emit=metadata --out-dir target tests/ui/case_06_move_out_
 
 The last command is intentionally expected to fail.
 
-**Observed toolchain and diagnostic:** pending execution and recording.
+**Observed verification:** Rust 1.98.1 (48a229cea 2026-09-01) on macOS;
+E0507 diagnostic test and associated unit, integration, and rustdoc tests
+passed. Formatting, Clippy, and development and release builds passed
+at the strings and vectors milestone. The full diagnostic text was not
+captured.
 
 **References:** [Rust Book: Storing Lists of Values with Vectors](https://doc.rust-lang.org/book/ch08-01-vectors.html),
 [rustc E0507](https://doc.rust-lang.org/error_codes/E0507.html).
@@ -537,7 +545,11 @@ rustc --edition=2024 --emit=metadata --out-dir target tests/ui/case_07_borrow_ac
 
 The last command is intentionally expected to fail.
 
-**Observed toolchain and diagnostic:** pending execution and recording.
+**Observed verification:** Rust 1.98.1 (48a229cea 2026-09-01) on macOS;
+E0502 diagnostic test and associated unit, integration, and rustdoc tests
+passed. Formatting, Clippy, and development and release builds passed
+at the strings and vectors milestone. The full diagnostic text was not
+captured.
 
 **References:** [Rust Book: Storing Lists of Values with Vectors](https://doc.rust-lang.org/book/ch08-01-vectors.html),
 [rustc E0502](https://doc.rust-lang.org/error_codes/E0502.html).

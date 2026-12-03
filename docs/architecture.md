@@ -34,9 +34,8 @@ rust-ownership-clinic/
       ci.yml
 ```
 
-Only the initial scaffold is present in the first commit. The remaining paths
-are planned. A separate vector module keeps container cases distinct from
-string ownership. Invalid snippets under `tests/ui/` are not standalone Cargo
+The layout grows as each case is implemented. A separate vector module keeps
+container cases distinct from string ownership. Invalid snippets under `tests/ui/` are not standalone Cargo
 integration-test targets; a diagnostic test will compile them explicitly.
 
 ## Case responsibilities

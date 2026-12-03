@@ -9,7 +9,7 @@ compiler diagnostic, a C comparison, and tests for the corrected behavior.
 
 | Case | Scenario | Status |
 | --- | --- | --- |
-| 01 | Use after move | Planned |
+| 01 | Use after move | Implemented |
 | 02 | Conflicting mutable borrows | Planned |
 | 03 | Mutation while borrowed | Planned |
 | 04 | Returning a reference to a local | Planned |
@@ -37,9 +37,10 @@ cargo build
 cargo build --release
 ```
 
-These commands are the intended quality gates. This initial scaffold does not
-contain the eight cases or their tests. Passing the commands at this stage
-would verify the scaffold only, not the clinic's final correctness.
+These commands are the intended quality gates. They verify the cases currently
+implemented, not the complete eight-case clinic. See the
+[diagnostic casebook](docs/casebook.md) for case explanations and verification
+commands. Actual verification results must come from the toolchain.
 
 ## Design
 

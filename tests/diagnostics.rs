@@ -1,0 +1,40 @@
+use std::{env, fs, path::Path, process::Command};
+
+// Compile invalid examples outside the normal Cargo target graph.
+fn assert_compile_error(case: &str, expected_code: &str) {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let source = root.join("tests/ui").join(case);
+    let out_dir = root.join("target/clinic-diagnostics");
+    fs::create_dir_all(&out_dir).expect("create diagnostic output directory");
+
+    let rustc = env::var_os("RUSTC").unwrap_or_else(|| "rustc".into());
+    let output = Command::new(rustc)
+        .arg("--edition=2024")
+        .arg("--color=never")
+        .arg("--error-format=human")
+        .arg("--emit=metadata")
+        .arg("--out-dir")
+        .arg(out_dir)
+        .arg(&source)
+        .output()
+        .expect("run rustc for diagnostic test");
+
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(!output.status.success(), "{case} unexpectedly compiled");
+
+    let expected = format!("error[{expected_code}]:");
+    let coded_errors: Vec<_> = stderr
+        .lines()
+        .filter(|line| line.starts_with("error["))
+        .collect();
+    assert_eq!(coded_errors.len(), 1, "{case}:\n{stderr}");
+    assert!(
+        coded_errors[0].starts_with(&expected),
+        "{case}: expected {expected_code}, got:\n{stderr}"
+    );
+}
+
+#[test]
+fn case_01_rejects_use_after_move() {
+    assert_compile_error("case_01_use_after_move.rs", "E0382");
+}

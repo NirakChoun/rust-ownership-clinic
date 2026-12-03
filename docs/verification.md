@@ -32,9 +32,12 @@ code. Full diagnostic messages were not captured in the terminal record.
 
 The final revision keeps the implementation and test bodies unchanged while
 shortening source documentation, preserving all executable doctests, and adding
-CI. Rerun the README quality gates on the final revision before committing it.
-The CI workflow repeats those checks with the locked dependency graph on Ubuntu
-using stable Rust. A CI pass must be confirmed from an actual workflow run.
+CI. The first CI run (Rust CI #1, commit `826a542`) passed on Ubuntu with
+stable Rust: formatting, Clippy, all tests, doctests and both builds.
+
+CI also runs the test suite on Rust 1.85, the minimum supported version
+declared in `Cargo.toml` (`rust-version`). That job checks the README's
+"Rust 1.85 or later" claim instead of assuming it.
 
 To inspect the most recent workflow result after pushing:
 

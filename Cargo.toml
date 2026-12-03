@@ -2,6 +2,9 @@
 name = "rust-ownership-clinic"
 version = "0.1.0"
 edition = "2024"
+rust-version = "1.85"
+description = "Eight common Rust ownership, borrowing and lifetime errors, each with a minimal safe fix, a C comparison and tests"
+license = "MIT"
 publish = false
 
 [dependencies]

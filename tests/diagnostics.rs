@@ -48,3 +48,13 @@ fn case_02_rejects_conflicting_mutable_borrows() {
 fn case_03_rejects_mutation_while_borrowed() {
     assert_compile_error("case_03_mutation_while_borrowed.rs", "E0502");
 }
+
+#[test]
+fn case_04_rejects_reference_to_local() {
+    assert_compile_error("case_04_reference_to_local.rs", "E0515");
+}
+
+#[test]
+fn case_08_requires_lifetime_annotation() {
+    assert_compile_error("case_08_missing_lifetime.rs", "E0106");
+}

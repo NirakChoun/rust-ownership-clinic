@@ -162,7 +162,10 @@ rustc --edition=2024 --emit=metadata --out-dir target tests/ui/case_02_conflicti
 
 The last command is intentionally expected to fail.
 
-**Observed toolchain and diagnostic:** pending execution and recording.
+**Observed verification:** Rust 1.98.1 (48a229cea 2026-09-01); the
+E0499 diagnostic test and the associated unit, behavioral, and documentation
+tests passed on macOS. Formatting, Clippy, and development and release
+builds also passed. The full diagnostic text was not captured.
 
 **References:** [Rust Book: References and Borrowing](https://doc.rust-lang.org/book/ch04-02-references-and-borrowing.html),
 [rustc E0499](https://doc.rust-lang.org/error_codes/E0499.html).
@@ -238,7 +241,163 @@ rustc --edition=2024 --emit=metadata --out-dir target tests/ui/case_03_mutation_
 
 The last command is intentionally expected to fail.
 
-**Observed toolchain and diagnostic:** pending execution and recording.
+**Observed verification:** Rust 1.98.1 (48a229cea 2026-09-01); the
+E0502 diagnostic test and the associated unit, behavioral, and documentation
+tests passed on macOS. Formatting, Clippy, and development and release
+builds also passed. The full diagnostic text was not captured.
 
 **References:** [Rust Book: References and Borrowing](https://doc.rust-lang.org/book/ch04-02-references-and-borrowing.html),
 [rustc E0502](https://doc.rust-lang.org/error_codes/E0502.html).
+
+## Case 04 — Returning a reference to a local variable
+
+**Intended operation:** construct a string inside a function and make its
+contents available to the caller after the function returns.
+
+**Invalid example:** [case_04_reference_to_local.rs](../tests/ui/case_04_reference_to_local.rs).
+
+```rust
+fn local_message() -> &'static str {
+    let message = String::from("Rust clinic");
+    message.as_str()
+}
+```
+
+**Expected diagnostic:** E0515 (returning a reference to a local value).
+The explicit `'static` annotation isolates the invalid reference escape from
+an unrelated missing lifetime annotation. It does not make the local live
+for the duration of the program.
+
+### Lifetime trace
+
+```text
+Function entry: no local message
+Construct:      message ---- owns ----> String contents
+Borrow:         returned reference ---> String contents
+Function exit:  message drops; its allocation is released
+Caller:         returned reference X (would be dangling)
+
+Corrected:
+Construct:      local owner ----------> String contents
+Return:         ownership transfers --> caller
+Function exit:  no local owner remains to drop the contents
+Caller:         owns the String and eventually drops it
+```
+
+**Rule:** a reference must not outlive the data it refers to. Returning an
+owned value transfers responsibility for destruction to the receiving owner;
+returning a reference does not transfer that responsibility.
+
+### Minimal correction
+
+Change the return type to `String` and return `message` itself rather than
+`message.as_str()`. The caller now owns the string and can read or modify it.
+The expected printed line is `Rust clinic`. The corrected library function
+[`owned_message`](../src/cases/lifetimes.rs) directly returns the constructed
+value. No cloning is needed. A string literal could instead be returned as
+`&'static str` if the API only needed fixed static data, but that would not
+preserve the exercise's owned-string construction and mutable ownership.
+
+### C comparison
+
+Returning a pointer to a local automatic array can leave a dangling pointer.
+For a heap allocation, returning a pointer is valid if the allocation is not
+freed prematurely and the caller knows its cleanup responsibility. Rust's
+owned return type makes this responsibility explicit; a reference into a
+local `String` that will be dropped is rejected.
+
+### Verification
+
+- Unit test: the returned owner can be mutated.
+- Integration test: the returned owner is usable and can be moved again.
+- Rustdoc: rejected reference escape and valid owned return.
+- Diagnostic test: the standalone example fails with E0515.
+
+```sh
+cargo test --test diagnostics case_04_rejects_reference_to_local
+rustc --edition=2024 --emit=metadata --out-dir target tests/ui/case_04_reference_to_local.rs
+```
+
+The last command is intentionally expected to fail.
+
+**Observed toolchain and diagnostic:** pending execution and recording.
+
+**References:** [Rust Book: References and Borrowing](https://doc.rust-lang.org/book/ch04-02-references-and-borrowing.html),
+[rustc E0515](https://doc.rust-lang.org/error_codes/E0515.html).
+
+## Case 08 — Missing required lifetime annotation
+
+**Intended operation:** return a borrowed view of the longer of two strings
+by UTF-8 byte length, choosing the left input on ties.
+
+**Invalid example:** [case_08_missing_lifetime.rs](../tests/ui/case_08_missing_lifetime.rs).
+
+```rust
+fn longer(left: &str, right: &str) -> &str {
+    if left.len() >= right.len() {
+        left
+    } else {
+        right
+    }
+}
+```
+
+**Expected diagnostic:** E0106 (missing lifetime specifier). Each input has
+an elided lifetime, but the output cannot be assigned one unambiguously by
+Rust's lifetime elision rules when there are two independent input references.
+
+### Lifetime trace
+
+```text
+left owner:   [---------------------------------]
+right owner:        [------------------]
+common region:      [------------------]
+result use:             [---------]
+```
+
+The output may borrow either input. Its usable lifetime must fit inside a
+region valid for both, not necessarily their entire overlapping duration.
+The actual owners need not have equal lifetimes. The annotation relates the
+references; it does not extend the lifetime of either owner.
+
+**Rule:** the returned reference's validity must be related to its possible
+referents. Lifetime elision supplies this relationship automatically in
+certain signatures (such as a single input reference), but not in this
+ambiguous two-input signature.
+
+### Minimal correction
+
+Declare the shared lifetime parameter and use it for both inputs and the
+output: `fn longer<'a>(left: &'a str, right: &'a str) -> &'a str`.
+The body is unchanged. Calling it with `Rust` and `clinic` returns `clinic`.
+The corrected library API [`longer`](../src/cases/lifetimes.rs) borrows the
+selected input without allocating or consuming either owner. If the result
+must outlive both input owners, an independently owned value would instead
+be necessary. Byte length is not a Unicode character count.
+
+### C comparison
+
+A C function returning one of two input pointers leaves its caller to track
+which allocations remain valid. A pointer to a freed buffer becomes dangling.
+Rust expresses the reference validity requirement in the function signature
+and checks it at call sites. It does not need to predict which branch runs.
+
+### Verification
+
+- Unit test: ties prefer the left input, including empty and multibyte strings.
+- Integration tests: either input can be selected; caller ownership remains
+  intact; the returned view refers to the selected input's storage.
+- Rustdoc: ambiguous signature fails and explicit signature passes.
+- Diagnostic test: the standalone example fails with E0106.
+
+```sh
+cargo test --test diagnostics case_08_requires_lifetime_annotation
+rustc --edition=2024 --emit=metadata --out-dir target tests/ui/case_08_missing_lifetime.rs
+```
+
+The last command is intentionally expected to fail.
+
+**Observed toolchain and diagnostic:** pending execution and recording.
+
+**References:** [Rust Book: Validating References with Lifetimes](https://doc.rust-lang.org/book/ch10-03-lifetime-syntax.html),
+[rustc E0106](https://doc.rust-lang.org/error_codes/E0106.html).

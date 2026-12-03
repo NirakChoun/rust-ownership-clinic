@@ -12,11 +12,11 @@ compiler diagnostic, a C comparison, and tests for the corrected behavior.
 | 01 | Use after move | Implemented |
 | 02 | Conflicting mutable borrows | Implemented |
 | 03 | Mutation while borrowed | Implemented |
-| 04 | Returning a reference to a local | Planned |
+| 04 | Returning a reference to a local | Implemented |
 | 05 | `String` versus `&str` mismatch | Planned |
 | 06 | Moving an element out of a `Vec` | Planned |
 | 07 | Borrowing across a vector `push` | Planned |
-| 08 | Missing lifetime annotation | Planned |
+| 08 | Missing lifetime annotation | Implemented |
 
 ## Requirements
 
